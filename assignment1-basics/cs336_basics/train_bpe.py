@@ -5,8 +5,11 @@ from multiprocessing import Pool
 from collections import Counter
 from itertools import pairwise
 from functools import partial
+import pickle
 
-DATASET="./data/TinyStoriesV2-GPT4-valid.txt"
+#DATASET="./data/TinyStoriesV2-GPT4-valid.txt"
+#DATASET="./data/TinyStoriesV2-GPT4-train.txt"
+DATASET="./data/owt_train.txt"
 PAT = r"""'(?:[sdmt]|ll|ve|re)| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+"""
 EOD_TOKEN="<|endoftext|>"
 
@@ -83,7 +86,7 @@ def train_bpe(input_path:str,
               vocab_size:int,
               special_tokens:list[str]) -> tuple[dict[int,bytes],list[tuple[bytes,bytes]]]:
     with open(input_path, "rb") as f:
-        num_processes = 20
+        num_processes = 40
         merges=[]
         vocab = {i: bytes([i]) for i in range(0,256)}
         for idx, token in enumerate(special_tokens, start=len(vocab)):
@@ -98,21 +101,21 @@ def train_bpe(input_path:str,
             special_tokens=special_tokens
         )
 
-        with Pool(num_processes) as p:
+        with Pool(16) as p:
             tasks = list(zip(boundaries[:-1], boundaries[1:]))
-            tmp_freq_tables=p.map(worker, tasks)
+            tmp_freq_tables=p.imap_unordered(worker, tasks)
 
             # pretokens count merge
             pt_freq_table=Counter()
             for ft in tmp_freq_tables:
                 pt_freq_table.update(ft)
 
-            byte_pt_freq_table = {
+            string_freq_table = {k: v for k, v in pt_freq_table.items() if v >= 2}
+            
+            pt_freq_table = {
                 tuple(bytes([b]) for b in word.encode('utf-8')): count
-                for word, count in pt_freq_table.items()
+                for word, count in string_freq_table.items()
             }
-            pt_freq_table = byte_pt_freq_table
-
             
             pair_counts={}
             pair2pts={}
@@ -127,7 +130,9 @@ def train_bpe(input_path:str,
                     break
                 
                 #lexmaxpair = max(pair_counts.items(), key=lambda item: (item[1], item[0]))
+                #maxpair=lexmaxpair[0]
                 maxpair = max(pair_counts, key=lambda p: (pair_counts[p], p))
+
 
                 affected_pts = pair2pts.pop(maxpair, set())
                 for pt in affected_pts:
@@ -169,8 +174,12 @@ def train_bpe(input_path:str,
 
 if __name__ == '__main__':
     special_tokens=[EOD_TOKEN]
-    vocab,merges=train_bpe(DATASET,10000,special_tokens)
+    vocab,merges=train_bpe(DATASET,32000,special_tokens)
     print(merges[:10])
     print(list(vocab.values())[256:260])
 
-    
+    with open("vocab.pkl", "wb") as f:
+        pickle.dump(vocab, f)
+    with open("merges.pkl", "wb") as f:
+        pickle.dump(merges, f)
+
