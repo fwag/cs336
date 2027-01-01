@@ -12,10 +12,10 @@ class RotaryPositionalEmbedding(nn.Module):
         # 𝜃𝑖,𝑘 = i/Θ^((2𝑘−2)/𝑑) for 𝑘 ∈ {1, …, 𝑑/2} 
 
         # size =(max_seq_len)
-        positions=torch.arange(max_seq_len)
+        positions=torch.arange(max_seq_len,device=device)
         #2k-2=0,2,4 with k=0..dk/2
         #size = (d_k // 2)
-        freqs=1/theta**(torch.arange(0,d_k,2)/d_k)
+        freqs=1/theta**(torch.arange(0,d_k,2,device=device)/d_k)
         # size = (max_seq_len, d_k // 2)
         angles=einsum(positions,freqs,"pos, d -> pos d")
         cos=torch.cos(angles)
