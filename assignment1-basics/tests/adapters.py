@@ -18,6 +18,8 @@ from cs336_basics.rope import RotaryPositionalEmbedding
 from cs336_basics.softmax import softmax
 from cs336_basics.scaled_dot_product_attention import scaled_dot_product_attention
 from cs336_basics.multihead_self_attention import MultiHeadSelfAttention
+from cs336_basics.transformer_block import TransformerBlock
+from cs336_basics.transformer_lm import TransformerLM
 
 def run_linear(
     d_in: int,
@@ -163,7 +165,7 @@ def run_multihead_self_attention(
         "q_proj.weight": q_proj_weight,
         "k_proj.weight": k_proj_weight,
         "v_proj.weight": v_proj_weight,
-        "o_proj.weight": o_proj_weight
+        "output_proj.weight": o_proj_weight
     })
     return multiheadselfattention(in_features)
     
@@ -211,7 +213,7 @@ def run_multihead_self_attention_with_rope(
         "q_proj.weight": q_proj_weight,
         "k_proj.weight": k_proj_weight,
         "v_proj.weight": v_proj_weight,
-        "o_proj.weight": o_proj_weight
+        "output_proj.weight": o_proj_weight
     })
     return multiheadselfattention(in_features,token_positions)
 
@@ -309,8 +311,9 @@ def run_transformer_block(
         Float[Tensor, "batch sequence_length d_model"] Tensor with the output of
         running the Transformer block on the input features while using RoPE.
     """
-    raise NotImplementedError
-
+    transformer_block=TransformerBlock(d_model,num_heads,d_ff,max_seq_len,theta)
+    transformer_block.load_state_dict(weights)
+    return transformer_block(in_features)
 
 def run_transformer_lm(
     vocab_size: int,
@@ -391,7 +394,9 @@ def run_transformer_lm(
         Float[Tensor, "batch_size sequence_length vocab_size"]: Tensor with the predicted unnormalized
         next-word distribution for each token.
     """
-    raise NotImplementedError
+    transformer_lm=TransformerLM(vocab_size,d_model,num_layers,num_heads,d_ff,context_length,rope_theta)
+    transformer_lm.load_state_dict(weights)
+    return transformer_lm(in_indices)
 
 
 def run_rmsnorm(
